@@ -1,0 +1,56 @@
+import os
+import feedparser
+from dotenv import load_dotenv
+from google import genai
+
+# .envからAPIキーを読み込み
+load_dotenv()
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+
+# コマンド（分野）とRSS URLの対応表（必要に応じて自由に追加・変更できます）
+RSS_FEEDS = {
+    "ai": "https://news.yahoo.co.jp/rss/topics/it.xml",
+    "経済": "https://news.yahoo.co.jp/rss/topics/business.xml",
+    "国内": "https://news.yahoo.co.jp/rss/topics/domestic.xml",
+    "国際": "https://news.yahoo.co.jp/rss/topics/world.xml",
+}
+
+def get_summarized_news(category: str) -> str:
+    key = category.strip().lower()
+    if key not in RSS_FEEDS:
+        available = " / ".join(RSS_FEEDS.keys())
+        return f"対応していないコマンドです。\n以下のいずれかを送ってください：\n{available}"
+
+    # 1. RSSから最新ニュースを5件取得
+    feed = feedparser.parse(RSS_FEEDS[key])
+    entries = feed.entries[:5]
+    if not entries:
+        return "ニュースの取得に失敗しました。時間を置いて試してください。"
+
+    articles_text = ""
+    for i, entry in enumerate(entries, 1):
+        articles_text += f"{i}. タイトル: {entry.title}\n   URL: {entry.link}\n"
+
+    # 2. Gemini APIでLINE向けに読みやすく要約・整形
+    prompt = f"""
+あなたは優秀なニュースアシスタントです。
+以下の「{category}」カテゴリの最新ニュース5件について、LINEでスマホからサッと読めるように整理してください。
+
+【出力ルール】
+・各ニュースごとに「■ タイトルの要点」と「1〜2行の簡潔な解説」、最後に「URL」を記載すること
+・挨拶や前置きは省き、すぐ本文から始めること
+・全体で600文字以内に収めること
+
+【ニュース一覧】
+{articles_text}
+"""
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+    )
+    return response.text
+
+# 単体テスト用
+if __name__ == "__main__":
+    print("=== テスト実行（コマンド: ai） ===")
+    print(get_summarized_news("ai"))
