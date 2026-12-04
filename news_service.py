@@ -9,10 +9,12 @@ client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 # コマンド（分野）とRSS URLの対応表（必要に応じて自由に追加・変更できます）
 RSS_FEEDS = {
-    "ai": "https://news.yahoo.co.jp/rss/topics/it.xml",
+    "スポーツ": "https://news.yahoo.co.jp/rss/topics/sports.xml",
     "経済": "https://news.yahoo.co.jp/rss/topics/business.xml",
     "国内": "https://news.yahoo.co.jp/rss/topics/domestic.xml",
     "国際": "https://news.yahoo.co.jp/rss/topics/world.xml",
+    "技術": "https://zenn.dev/feed",
+    "科学": "https://news.yahoo.co.jp/res/topics/science.xml",
 }
 
 def get_summarized_news(category: str) -> str:
