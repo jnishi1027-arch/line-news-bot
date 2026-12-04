@@ -1,21 +1,30 @@
 import os
+import time
 import feedparser
 from dotenv import load_dotenv
 from google import genai
+from google.genai.errors import ServerError
 
 # .envからAPIキーを読み込み
 load_dotenv()
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-# コマンド（分野）とRSS URLの対応表（必要に応じて自由に追加・変更できます）
+# コマンド（分野）とRSS URLの対応表（6カテゴリ）
 RSS_FEEDS = {
     "スポーツ": "https://news.yahoo.co.jp/rss/topics/sports.xml",
     "経済": "https://news.yahoo.co.jp/rss/topics/business.xml",
     "国内": "https://news.yahoo.co.jp/rss/topics/domestic.xml",
     "国際": "https://news.yahoo.co.jp/rss/topics/world.xml",
     "技術": "https://zenn.dev/feed",
-    "科学": "https://news.yahoo.co.jp/res/topics/science.xml",
+    "科学": "https://news.yahoo.co.jp/rss/topics/science.xml",
 }
+
+# 混雑時に自動で切り替えるモデルの優先順位
+FALLBACK_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3-flash",
+]
+
 
 def get_summarized_news(category: str) -> str:
     key = category.strip().lower()
@@ -46,13 +55,22 @@ def get_summarized_news(category: str) -> str:
 【ニュース一覧】
 {articles_text}
 """
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-    )
-    return response.text
 
-# 単体テスト用
+    # モデルを順番に試して503（混雑）エラーを回避する
+    for model_name in FALLBACK_MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+            )
+            return response.text
+        except ServerError:
+            # 503等のサーバー側エラーなら1秒待って次のモデルへ切り替え
+            time.sleep(1)
+            continue
+
+    return "現在Geminiサーバーが非常に混雑しています。1〜2分ほど時間を置いてから、もう一度ボタンを押してください。"
+
+
 if __name__ == "__main__":
-    print("=== テスト実行（コマンド: ai） ===")
     print(get_summarized_news("ai"))
